@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Email System Flow — Iterable · Tiny Email · Beehive</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c15;
+  --iter:#38bdf8; --iter-bg:rgba(56,189,248,.08); --iter-b:rgba(56,189,248,.28);
+  --tiny:#fb923c; --tiny-bg:rgba(251,146,60,.08); --tiny-b:rgba(251,146,60,.28);
+  --bee:#4ade80;  --bee-bg:rgba(74,222,128,.08);  --bee-b:rgba(74,222,128,.28);
+  --sms:#c084fc;  --sms-bg:rgba(192,132,252,.08); --sms-b:rgba(192,132,252,.28);
+  --dec:#fbbf24;  --dec-bg:rgba(251,191,36,.08);  --dec-b:rgba(251,191,36,.28);
+  --sp:#f87171;   --sp-bg:rgba(248,113,113,.08);  --sp-b:rgba(248,113,113,.28);
+  --ok:#34d399;   --ok-bg:rgba(52,211,153,.08);   --ok-b:rgba(52,211,153,.28);
+  --sl:#64748b;
+  --t:#e2e8f0; --td:#94a3b8; --ts:#cbd5e1;
+  --mono:'JetBrains Mono',monospace;
+  --ui:'Inter',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--t);font-family:var(--ui);min-height:100vh;overflow-x:hidden}
+
+/* ── HEADER ── */
+.hdr{position:sticky;top:0;z-index:300;
+  background:rgba(8,12,21,.96);backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(255,255,255,.07);
+  padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.hdr-logo{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.hdr-logo .it{color:var(--iter)}
+.hdr-logo .te{color:var(--tiny)}
+.hdr-logo .bh{color:var(--bee)}
+.hdr-sep{color:rgba(255,255,255,.15);font-size:12px}
+.hdr-vol{font-family:var(--mono);font-size:11px;color:var(--td)}
+.hdr-vol b{color:var(--ok)}
+.hdr-pills{display:flex;gap:6px}
+.pill{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+  padding:3px 8px;border-radius:20px;border:1px solid}
+.pill-i{color:var(--iter);border-color:rgba(56,189,248,.3);background:rgba(56,189,248,.08)}
+.pill-t{color:var(--tiny);border-color:rgba(251,146,60,.3);background:rgba(251,146,60,.08)}
+.pill-b{color:var(--bee);border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.08)}
+.pill-s{color:var(--sms);border-color:rgba(192,132,252,.3);background:rgba(192,132,252,.08)}
+.hdr-hint{font-size:9px;color:var(--td);font-family:var(--mono)}
+
+/* ── ZOOM ── */
+.zbar{position:fixed;bottom:20px;right:20px;z-index:400;
+  display:flex;align-items:center;gap:5px;
+  background:rgba(8,12,21,.95);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:6px 8px}
+.zbtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  color:var(--t);border-radius:5px;width:28px;height:24px;cursor:pointer;
+  font-size:13px;display:flex;align-items:center;justify-content:center;font-family:var(--mono)}
+.zbtn:hover{background:rgba(255,255,255,.12)}
+.zval{font-family:var(--mono);font-size:10px;color:var(--td);min-width:36px;text-align:center}
+
+/* ── SCROLL ── */
+.wrap{overflow:auto;padding:20px;cursor:grab}
+.wrap:active{cursor:grabbing}
+.co{transform-origin:top left;display:inline-block}
+
+/* ── CANVAS ── */
+.cv{position:relative;width:1600px;height:2580px}
+.cv::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.03) 1px,transparent 0);
+  background-size:24px 24px}
+
+/* ── SVG LAYER ── */
+.svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
+
+/* ── PLATFORM LANE BACKGROUNDS ── */
+.lane{position:absolute;z-index:0;border-radius:14px;border:1px dashed;pointer-events:none}
+.l-iter{border-color:rgba(56,189,248,.12);background:rgba(56,189,248,.02)}
+.l-tiny{border-color:rgba(251,146,60,.12);background:rgba(251,146,60,.02)}
+.l-bee{border-color:rgba(74,222,128,.12);background:rgba(74,222,128,.02)}
+.l-sms{border-color:rgba(192,132,252,.12);background:rgba(192,132,252,.02)}
+
+/* ── LANE LABELS ── */
+.llbl{position:absolute;z-index:3;font-size:8.5px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.14em;padding:3px 8px;border-radius:4px;border:1px solid;
+  background:rgba(8,12,21,.9)}
+
+/* ── NODES ── */
+.n{position:absolute;z-index:2;border-radius:9px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(12,18,32,.9);padding:9px 13px;
+  transition:box-shadow .15s,transform .12s}
+.n:hover{transform:translateY(-1px)}
+
+.t{font-weight:600;font-size:11.5px;margin-bottom:3px;line-height:1.3}
+.d{font-family:var(--mono);font-size:9px;color:var(--td);line-height:1.55}
+.d b{font-weight:600;color:var(--ts)}
+
+/* Platform colors */
+.ni .t{color:var(--iter)} .ni{border-color:var(--iter-b);background:var(--iter-bg);box-shadow:0 0 18px rgba(56,189,248,.06)}
+.nt .t{color:var(--tiny)} .nt{border-color:var(--tiny-b);background:var(--tiny-bg);box-shadow:0 0 18px rgba(251,146,60,.06)}
+.nb .t{color:var(--bee)}  .nb{border-color:var(--bee-b);background:var(--bee-bg);box-shadow:0 0 18px rgba(74,222,128,.06)}
+.ns .t{color:var(--sms)}  .ns{border-color:var(--sms-b);background:var(--sms-bg);box-shadow:0 0 18px rgba(192,132,252,.06)}
+.nd .t{color:var(--dec)}  .nd{border-color:var(--dec-b);background:var(--dec-bg)}
+.nsp .t{color:var(--sp)}  .nsp{border-color:var(--sp-b);background:var(--sp-bg)}
+.nok .t{color:var(--ok)}  .nok{border-color:var(--ok-b);background:var(--ok-bg)}
+.nen .t{color:var(--sl)}  .nen{border-radius:999px;border-color:rgba(100,116,139,.4);background:rgba(100,116,139,.06)}
+
+/* ── STEP NUMBER BADGE ── */
+.badge{display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;border-radius:50%;font-size:8px;font-weight:700;
+  margin-right:5px;flex-shrink:0;vertical-align:middle}
+.b-tiny{background:rgba(251,146,60,.25);color:var(--tiny);border:1px solid rgba(251,146,60,.4)}
+.b-iter{background:rgba(56,189,248,.25);color:var(--iter);border:1px solid rgba(56,189,248,.4)}
+
+/* ── SECTION HEADERS ── */
+.sh{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:7px;border:1px solid;
+  font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+
+/* ── EDGE LABELS ── */
+.el{position:absolute;z-index:6;font-family:var(--mono);font-size:8.5px;
+  padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(8,12,21,.95);white-space:nowrap}
+
+/* ── LEGEND ── */
+.legend{position:absolute;bottom:24px;left:24px;z-index:10;
+  background:rgba(12,18,32,.97);border:1px solid rgba(255,255,255,.09);
+  border-radius:10px;padding:12px 16px;min-width:170px}
+.ltitle{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;
+  color:var(--td);margin-bottom:9px;padding-bottom:7px;
+  border-bottom:1px solid rgba(255,255,255,.06)}
+.li{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:10px}
+.lsw{width:20px;height:8px;border-radius:3px}
+
+/* ── METRICS ── */
+.mtr{position:absolute;border-radius:10px;border:1px solid rgba(255,255,255,.09);
+  background:rgba(12,18,32,.97);padding:18px 22px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:14px;z-index:2}
+.mv{font-family:var(--mono);font-size:19px;font-weight:600;margin-bottom:3px}
+.ml{font-size:8.5px;color:var(--td);text-transform:uppercase;letter-spacing:.08em;line-height:1.4}
+
+/* ── FLOW ANIMATION ── */
+@keyframes dash{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+.anim{animation:dash 1.6s linear infinite}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-logo">
+      <span class="it">Iterable</span>
+      <span class="hdr-sep"> · </span>
+      <span class="te">Tiny Email</span>
+      <span class="hdr-sep"> · </span>
+      <span class="bh">Beehive</span>
+      <span class="hdr-sep"> — </span>Email System Architecture
+    </div>
+    <div class="hdr-vol">Volume: <b>500K → 2.5M</b>/day &nbsp;·&nbsp; Campaigns: 8–15 → <b>3</b>/day</div>
+  </div>
+  <div class="hdr-pills">
+    <span class="pill pill-i">Iterable Core</span>
+    <span class="pill pill-t">Tiny Email Re-eng.</span>
+    <span class="pill pill-b">Beehive Monetize</span>
+    <span class="pill pill-s">SMS Recovery</span>
+  </div>
+  <div class="hdr-hint">Scroll · Zoom ±</div>
+</div>
+
+<!-- ZOOM -->
+<div class="zbar">
+  <button class="zbtn" onclick="adj(-.1)">−</button>
+  <div class="zval" id="zv">65%</div>
+  <button class="zbtn" onclick="adj(.1)">+</button>
+  <button class="zbtn" onclick="fit()" style="width:auto;padding:0 7px;font-size:9px">FIT</button>
+</div>
+
+<div class="wrap" id="wrap">
+<div class="co" id="co">
+<div class="cv">
+
+<!-- ══════════════════════════════════════
+     LANE BACKGROUNDS
+════════════════════════════════════════ -->
+<!-- Iterable main lane -->
+<div class="lane l-iter" style="left:36px;top:124px;width:1528px;height:646px"></div>
+<div class="llbl" style="left:48px;top:130px;color:var(--iter);border-color:rgba(56,189,248,.22)">ITERABLE · Primary Platform</div>
+
+<!-- Tiny Email lane -->
+<div class="lane l-tiny" style="left:36px;top:834px;width:564px;height:604px"></div>
+<div class="llbl" style="left:48px;top:840px;color:var(--tiny);border-color:rgba(251,146,60,.22)">TINY EMAIL · Re-engagement Layer</div>
+
+<!-- Beehive lane -->
+<div class="lane l-bee" style="left:1180px;top:834px;width:384px;height:450px"></div>
+<div class="llbl" style="left:1192px;top:840px;color:var(--bee);border-color:rgba(74,222,128,.22)">BEEHIVE · Monetization Layer</div>
+
+<!-- SMS lane -->
+<div class="lane l-sms" style="left:36px;top:1506px;width:1528px;height:836px"></div>
+<div class="llbl" style="left:48px;top:1512px;color:var(--sms);border-color:rgba(192,132,252,.22)">SMS FAILURE RECOVERY · Iterable Journey</div>
+
+<!-- ══════════════════════════════════════
+     ENTRY
+════════════════════════════════════════ -->
+<div class="n nen" style="left:620px;top:44px;width:360px;height:52px;text-align:center">
+  <div class="t" style="font-size:13px;color:var(--ts)">⬤ &nbsp;New Subscriber Acquired</div>
+  <div class="d">Opt-in · Import · Re-activation from Tiny Email</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     ITERABLE HUB
+════════════════════════════════════════ -->
+<div class="n ni" style="left:540px;top:146px;width:520px;height:82px">
+  <div class="t" style="font-size:13.5px">ITERABLE — Active Subscriber Pool</div>
+  <div class="d">
+    <b>Current:</b> ~500K sends/day &nbsp;·&nbsp; <b>Target:</b> 1.5M – 2.5M sends/day<br>
+    Consolidating 8–15 campaigns → <b>3 primary sends</b> (AM · Midday · PM)<br>
+    IP reputation · Domain reputation · Deliverability monitored continuously
+  </div>
+</div>
+
+<!-- Campaign Engine Section Header -->
+<div class="sh" style="left:540px;top:288px;width:520px;background:rgba(56,189,248,.04);border-color:rgba(56,189,248,.15);color:var(--iter)">
+  <span style="width:7px;height:7px;border-radius:50%;background:var(--iter);flex-shrink:0"></span>
+  DAILY CAMPAIGN ENGINE &nbsp;·&nbsp; 3 Sends Per Day &nbsp;·&nbsp; Segmented Lists Per Campaign
+</div>
+
+<!-- ══════════════════════════════════════
+     3 CAMPAIGNS
+════════════════════════════════════════ -->
+
+<!-- MORNING -->
+<div class="n ni" style="left:60px;top:340px;width:310px;height:80px">
+  <div class="t">🌅 Morning Campaign (AM)</div>
+  <div class="d"><b>Primary needle-mover</b> · High-intent early window<br>Focus: top open-rate segment, cleanest lists</div>
+</div>
+<div class="n ni" style="left:60px;top:438px;width:310px;height:102px;opacity:.88">
+  <div class="t" style="font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--td);margin-bottom:5px">Segment List</div>
+  <div class="d">
+    • <b>30-Day Openers</b> — Warm, recently engaged<br>
+    • <b>15-Day Clickers</b> — High-intent, recent click<br>
+    • <b>2-Day New Subscribers</b> — Fresh acquisition
+  </div>
+</div>
+
+<!-- MIDDAY -->
+<div class="n ni" style="left:645px;top:340px;width:310px;height:80px">
+  <div class="t">☀️ Midday Campaign (Mid-Day)</div>
+  <div class="d"><b>Primary needle-mover</b> · Peak engagement window<br>Focus: broader warm pool, mid-funnel optimization</div>
+</div>
+<div class="n ni" style="left:645px;top:438px;width:310px;height:102px;opacity:.88">
+  <div class="t" style="font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--td);margin-bottom:5px">Segment List</div>
+  <div class="d">
+    • <b>45-Day Openers</b> — Broader warm audience<br>
+    • <b>30-Day Clickers</b> — Mid-engagement segment<br>
+    • <b>7-Day New Subscribers</b> — Recent acquisition
+  </div>
+</div>
+
+<!-- EVENING -->
+<div class="n ni" style="left:1230px;top:340px;width:310px;height:80px">
+  <div class="t">🌙 Evening Campaign (PM)</div>
+  <div class="d"><b>Primary needle-mover</b> · Highest-volume send window<br>Focus: widest segment, maximum reach strategy</div>
+</div>
+<div class="n ni" style="left:1230px;top:438px;width:310px;height:102px;opacity:.88">
+  <div class="t" style="font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--td);margin-bottom:5px">Segment List</div>
+  <div class="d">
+    • <b>60-Day Openers</b> — Widest warm audience<br>
+    • <b>45-Day Clickers</b> — Broad engagement pool<br>
+    • <b>14-Day New Subscribers</b> — Full new sub pool
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     ENGAGEMENT MONITOR
+════════════════════════════════════════ -->
+<div class="n ni" style="left:540px;top:582px;width:520px;height:64px">
+  <div class="t" style="font-size:13px">⚡ Continuous Engagement Monitor</div>
+  <div class="d">Tracks: Opens · Clicks · Recency score · IP reputation · Domain health · Unsubscribe rate · Spam complaints</div>
+</div>
+
+<!-- ENGAGEMENT DECISION -->
+<div class="n nd" style="left:622px;top:700px;width:356px;height:70px;text-align:center">
+  <div class="t" style="font-size:12px">◆ &nbsp;Daily Engagement Classification</div>
+  <div class="d">Every subscriber evaluated daily → Unengaged · Active · Hyper-Engaged</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     BRANCH CRITERIA (between lanes)
+════════════════════════════════════════ -->
+<!-- Unengaged Criteria -->
+<div class="n nt" style="left:60px;top:824px;width:330px;height:88px">
+  <div class="t">⚠ Unengaged Exit Criteria</div>
+  <div class="d">
+    <b>Trigger A:</b> No email open in last <b>90 days</b><br>
+    <b>Trigger B:</b> No email click in last <b>120 days</b><br>
+    Exits Iterable active pool → routes to Tiny Email
+  </div>
+</div>
+
+<!-- Hyper Criteria -->
+<div class="n nb" style="left:1210px;top:824px;width:354px;height:88px">
+  <div class="t">🚀 Hyper-Engagement Criteria</div>
+  <div class="d">
+    <b>Trigger A:</b> 3× or more opens in last <b>20–30 days</b><br>
+    <b>Trigger B:</b> 3× or more clicks in last <b>20–30 days</b><br>
+    Upgraded from Iterable → routes to Beehive
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     TINY EMAIL SEQUENCE
+════════════════════════════════════════ -->
+<div class="n nt" style="left:68px;top:966px;width:318px;height:66px">
+  <div class="t">📬 Tiny Email — Re-engagement Pool</div>
+  <div class="d">Receives unengaged exits from Iterable + SMS 90-day failures<br>Isolated sending reputation — safe re-engagement signaling</div>
+</div>
+
+<div class="n nt" style="left:68px;top:1050px;width:318px;height:68px">
+  <div class="t"><span class="badge b-tiny">1</span>Re-engagement Email</div>
+  <div class="d"><b>Goal:</b> Win-back open · High-impact subject + preview text<br><b>Timing:</b> Immediate · Monitor any engagement signal</div>
+</div>
+
+<div class="n nt" style="left:68px;top:1136px;width:318px;height:68px">
+  <div class="t"><span class="badge b-tiny">2</span>Re-engagement Email</div>
+  <div class="d"><b>Goal:</b> Deeper offer · Stronger CTA · Incentive layer<br><b>Timing:</b> 4–7 day wait · Monitor engagement signal</div>
+</div>
+
+<div class="n nt" style="left:68px;top:1222px;width:318px;height:68px">
+  <div class="t"><span class="badge b-tiny">3</span>Re-engagement Email — Final</div>
+  <div class="d"><b>Goal:</b> Last-chance urgency · Soft unsubscribe framing<br><b>Timing:</b> 4–7 day wait · Monitor any open or click</div>
+</div>
+
+<!-- Tiny Decision -->
+<div class="n nd" style="left:68px;top:1308px;width:318px;height:70px">
+  <div class="t">◆ &nbsp;Re-engagement Decision</div>
+  <div class="d">Did subscriber open or click any of the 3 re-engagement emails?</div>
+</div>
+
+<!-- Tiny → Return (YES) -->
+<div class="n nok" style="left:456px;top:1312px;width:280px;height:70px">
+  <div class="t">✓ &nbsp;Re-engaged → Return to Iterable</div>
+  <div class="d">Restored to Iterable active pool<br>Re-enters standard campaign cadence immediately</div>
+</div>
+
+<!-- Tiny → Suppress (NO) -->
+<div class="n nsp" style="left:68px;top:1414px;width:318px;height:72px">
+  <div class="t">✕ &nbsp;Permanent Suppression</div>
+  <div class="d">
+    Hard suppressed on <b>Tiny Email AND Iterable</b><br>
+    No future sends on any platform · List hygiene preserved
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     BEEHIVE SEQUENCE
+════════════════════════════════════════ -->
+<div class="n nb" style="left:1196px;top:966px;width:318px;height:66px">
+  <div class="t">🐝 Beehive — Monetized Subscriber</div>
+  <div class="d">Hyper-engaged Iterable subscribers upgraded here<br>Premium newsletter · Monetized send environment</div>
+</div>
+
+<div class="n nb" style="left:1196px;top:1050px;width:318px;height:76px">
+  <div class="t">Welcome Series (3–5 Emails)</div>
+  <div class="d">
+    Solidify engagement · Build reader relationship<br>
+    Introduce monetized content + sponsored placements<br>
+    Set cadence expectations · Confirm subscriber intent
+  </div>
+</div>
+
+<div class="n nb" style="left:1196px;top:1144px;width:318px;height:76px">
+  <div class="t">Monetized Campaign Cadence</div>
+  <div class="d">
+    Programmatic ad placements · Newsletter sponsorships<br>
+    Affiliate/partner offers · Premium content segments<br>
+    Scale to Beehive max capacity without rep risk
+  </div>
+</div>
+
+<div class="n nb" style="left:1196px;top:1238px;width:318px;height:62px">
+  <div class="t">Scale Beehive List</div>
+  <div class="d">Continuous inflow from Iterable hyper-engaged pool<br>Monitor deliverability · IP · Domain health per volume increase</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SMS FAILURE RECOVERY
+════════════════════════════════════════ -->
+<div class="sh" style="left:68px;top:1540px;width:1464px;background:rgba(192,132,252,.04);border-color:rgba(192,132,252,.15);color:var(--sms)">
+  <span style="width:7px;height:7px;border-radius:50%;background:var(--sms);flex-shrink:0"></span>
+  FAILURE TRIGGERS: Hard Bounce &nbsp;·&nbsp; Undelivered &nbsp;·&nbsp; Error 3000 &nbsp;·&nbsp; Any Failed Delivery Receipt
+</div>
+
+<div class="n ns" style="left:68px;top:1594px;width:296px;height:62px">
+  <div class="t">📱 SMS Subscriber Segment</div>
+  <div class="d">Active SMS list · Runs parallel to email campaigns<br>Separate from Iterable email cadence</div>
+</div>
+
+<div class="n ns" style="left:68px;top:1676px;width:296px;height=60px;height:60px">
+  <div class="t">SMS Send Attempt</div>
+  <div class="d">Outbound SMS dispatched via SMS platform<br>Delivery receipt monitored in real-time per message</div>
+</div>
+
+<!-- SMS Delivery Decision -->
+<div class="n nd" style="left:68px;top:1754px;width:296px;height:70px">
+  <div class="t">◆ &nbsp;Delivery Status?</div>
+  <div class="d">Hard Bounce / Error 3000 / Undelivered / Failed delivery?</div>
+</div>
+
+<!-- SMS Success -->
+<div class="n nok" style="left:440px;top:1760px;width:278px;height:62px">
+  <div class="t">✓ &nbsp;Delivered — Continue SMS</div>
+  <div class="d">No action needed · Normal SMS cadence continues<br>Engagement tracked alongside email metrics</div>
+</div>
+
+<!-- SMS Fail -->
+<div class="n nsp" style="left:68px;top:1846px;width:296px;height:62px">
+  <div class="t">✕ &nbsp;Delivery Failure Detected</div>
+  <div class="d">Hard bounce · Error 3000 · Undelivered receipt<br>Subscriber flagged — triggers Iterable recovery journey</div>
+</div>
+
+<!-- Iterable Journey Trigger -->
+<div class="n ni" style="left:68px;top:1928px;width:296px;height:64px">
+  <div class="t">Trigger Iterable Recovery Journey</div>
+  <div class="d">3-step email sequence to collect valid phone number<br>Auto-fires within 1 hour of SMS failure detection</div>
+</div>
+
+<!-- 3 Recovery Steps (to the right) -->
+<div class="n ni" style="left:440px;top:1902px;width:298px;height:64px">
+  <div class="t"><span class="badge b-iter">1</span>Request Valid Phone Number</div>
+  <div class="d">Email sent · CTA: "Update your contact info"<br>Monitor: link click / form submission · No wait</div>
+</div>
+<div class="n ni" style="left:440px;top=1986px;height:64px;top:1986px;width:298px">
+  <div class="t"><span class="badge b-iter">2</span>Reminder Email</div>
+  <div class="d">Follow-up · Urgency messaging · <b>Wait: 48 hours</b><br>Monitor: link click / any profile update</div>
+</div>
+<div class="n ni" style="left:440px;top:2070px;width:298px;height:64px">
+  <div class="t"><span class="badge b-iter">3</span>Final Attempt</div>
+  <div class="d">Last chance · Soft suppression warning · <b>Wait: 48 hours</b><br>Monitor: any profile update event</div>
+</div>
+
+<!-- Contact Updated Decision -->
+<div class="n nd" style="left:440px;top:2154px;width:298px;height:70px">
+  <div class="t">◆ &nbsp;Contact Information Updated?</div>
+  <div class="d">Did subscriber provide a valid phone number during the 3-step journey?</div>
+</div>
+
+<!-- SMS Reactivated -->
+<div class="n nok" style="left:814px;top:2160px;width:276px;height:62px">
+  <div class="t">✓ &nbsp;SMS Reactivated</div>
+  <div class="d">Valid number captured in Iterable profile<br>Restored to SMS list · Normal cadence resumes</div>
+</div>
+
+<!-- SMS Hard Suppress -->
+<div class="n nsp" style="left:440px;top:2256px;width:298px;height:64px">
+  <div class="t">✕ &nbsp;Hard Suppress on SMS</div>
+  <div class="d">Removed from all SMS sends permanently<br>Email engagement monitoring continues in Iterable</div>
+</div>
+
+<!-- 90-Day Email Check -->
+<div class="n nd" style="left:814px;top:2256px;width:280px;height:70px">
+  <div class="t">◆ &nbsp;90-Day Email Open Check</div>
+  <div class="d">Has this subscriber opened any email in Iterable<br>within the last 90 days?</div>
+</div>
+
+<!-- Continue Email -->
+<div class="n nok" style="left:1174px;top:2262px;width:265px;height:62px">
+  <div class="t">✓ &nbsp;Continue Email Sends</div>
+  <div class="d">Still engaging via email · Remains in<br>Iterable active pool · Normal email cadence</div>
+</div>
+
+<!-- Route to Tiny Email -->
+<div class="n nt" style="left:814px;top=2362px;top:2362px;width:280px;height:66px">
+  <div class="t">📬 Route to Tiny Email</div>
+  <div class="d">No email open in 90 days → Tiny Email re-engagement<br>Enters 3-email sequence (see Tiny Email lane above)</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     METRICS
+════════════════════════════════════════ -->
+<div class="mtr" style="left:68px;top:2488px;width:1464px">
+  <div class="ms">
+    <div class="mv" style="color:var(--iter)">500K</div>
+    <div class="ml">Current Daily Volume</div>
+  </div>
+  <div class="ms">
+    <div class="mv" style="color:var(--ok)">2.5M</div>
+    <div class="ml">Target Daily Volume</div>
+  </div>
+  <div class="ms">
+    <div class="mv" style="color:var(--tiny)">3 / Day</div>
+    <div class="ml">Campaigns (was 8–15)</div>
+  </div>
+  <div class="ms">
+    <div class="mv" style="color:var(--dec)">90d / 120d</div>
+    <div class="ml">Unengaged Thresholds</div>
+  </div>
+  <div class="ms">
+    <div class="mv" style="color:var(--bee)">3× / 20–30d</div>
+    <div class="ml">Hyper-Eng. Threshold</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     LEGEND
+════════════════════════════════════════ -->
+<div class="legend">
+  <div class="ltitle">Legend</div>
+  <div class="li"><div class="lsw" style="background:rgba(56,189,248,.35);border:1px solid var(--iter)"></div>Iterable (Core)</div>
+  <div class="li"><div class="lsw" style="background:rgba(251,146,60,.35);border:1px solid var(--tiny)"></div>Tiny Email (Re-eng.)</div>
+  <div class="li"><div class="lsw" style="background:rgba(74,222,128,.35);border:1px solid var(--bee)"></div>Beehive (Monetize)</div>
+  <div class="li"><div class="lsw" style="background:rgba(192,132,252,.35);border:1px solid var(--sms)"></div>SMS Recovery</div>
+  <div class="li"><div class="lsw" style="background:rgba(251,191,36,.35);border:1px solid var(--dec)"></div>Decision Gate</div>
+  <div class="li"><div class="lsw" style="background:rgba(248,113,113,.35);border:1px solid var(--sp)"></div>Suppression</div>
+  <div class="li"><div class="lsw" style="background:rgba(52,211,153,.35);border:1px solid var(--ok)"></div>Success / Return</div>
+  <div class="li">
+    <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="4,2"/></svg>
+    Return / Re-entry Path
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SVG CONNECTIONS
+════════════════════════════════════════ -->
+<svg class="svg" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <!-- Arrowhead markers per color -->
+  <marker id="ai" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#38bdf8"/></marker>
+  <marker id="at" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#fb923c"/></marker>
+  <marker id="ab" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#4ade80"/></marker>
+  <marker id="as" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#c084fc"/></marker>
+  <marker id="ao" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#34d399"/></marker>
+  <marker id="asp" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#f87171"/></marker>
+  <marker id="ad" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#fbbf24"/></marker>
+  <marker id="ag" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L0,7 L8,4 z" fill="#64748b"/></marker>
+</defs>
+
+<!-- ── Entry → Iterable Hub ── -->
+<path d="M800,96 L800,146" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#ag)" class="anim"/>
+
+<!-- ── Iterable Hub → 3 Campaigns ── -->
+<path d="M800,228 C800,288 215,302 215,340" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M800,228 L800,340" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M800,228 C800,288 1385,302 1385,340" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Campaigns → Segments ── -->
+<path d="M215,420 L215,438" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M800,420 L800,438" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M1385,420 L1385,438" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Segments → Monitor (converge) ── -->
+<path d="M215,540 C215,564 800,570 800,582" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M800,540 L800,582" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M1385,540 C1385,564 800,570 800,582" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Monitor → Engagement Decision ── -->
+<path d="M800,646 L800,700" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ad)"/>
+
+<!-- ── Decision → Unengaged Criteria (left) ── -->
+<path d="M622,735 C500,735 225,808 225,824" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+
+<!-- ── Decision → Hyper-Engaged Criteria (right) ── -->
+<path d="M978,735 C1100,735 1367,808 1367,824" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ab)"/>
+
+<!-- ── Unengaged → Tiny Pool ── -->
+<path d="M227,912 L227,966" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+
+<!-- ── Tiny: Pool → E1 → E2 → E3 → Decision ── -->
+<path d="M227,1032 L227,1050" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+<path d="M227,1118 L227,1136" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+<path d="M227,1204 L227,1222" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+<path d="M227,1290 L227,1308" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+
+<!-- ── Tiny Decision → YES (Return) ── -->
+<path d="M386,1343 L456,1343" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#ao)"/>
+
+<!-- ── Return → Iterable (long dashed arc, right side) ── -->
+<path d="M736,1347 C850,1347 1570,900 1570,228 C1570,160 1200,186 1060,186"
+  stroke="#34d399" stroke-width="1.5" fill="none" stroke-dasharray="7,4" marker-end="url(#ai)"/>
+
+<!-- ── Tiny Decision → NO (Suppress) ── -->
+<path d="M227,1378 L227,1414" stroke="#f87171" stroke-width="1.5" fill="none" marker-end="url(#asp)"/>
+
+<!-- ── Hyper → Beehive Pool ── -->
+<path d="M1355,912 L1355,966" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ab)"/>
+
+<!-- ── Beehive: Pool → Welcome → Monetize → Scale ── -->
+<path d="M1355,1032 L1355,1050" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ab)"/>
+<path d="M1355,1126 L1355,1144" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ab)"/>
+<path d="M1355,1220 L1355,1238" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ab)"/>
+
+<!-- ── SMS: Sub → Send → Decision ── -->
+<path d="M216,1656 L216,1676" stroke="#c084fc" stroke-width="1.5" fill="none" marker-end="url(#as)"/>
+<path d="M216,1736 L216,1754" stroke="#c084fc" stroke-width="1.5" fill="none" marker-end="url(#as)"/>
+
+<!-- ── SMS Decision → Delivered (right) ── -->
+<path d="M364,1789 L440,1789" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#ao)"/>
+
+<!-- ── SMS Decision → Failure (down) ── -->
+<path d="M216,1824 L216,1846" stroke="#f87171" stroke-width="1.5" fill="none" marker-end="url(#asp)"/>
+
+<!-- ── Failure → Iterable Journey ── -->
+<path d="M216,1908 L216,1928" stroke="#c084fc" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Journey → Step 1 (right) ── -->
+<path d="M364,1960 L440,1960" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Steps 1 → 2 → 3 → Decision ── -->
+<path d="M589,1966 L589,1986" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M589,2050 L589,2070" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+<path d="M589,2134 L589,2154" stroke="#38bdf8" stroke-width="1.5" fill="none" marker-end="url(#ai)"/>
+
+<!-- ── Updated Decision → YES (Reactivated, right) ── -->
+<path d="M738,2189 L814,2189" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#ao)"/>
+
+<!-- ── Updated Decision → NO (SMS Suppress, down) ── -->
+<path d="M589,2224 L589,2256" stroke="#f87171" stroke-width="1.5" fill="none" marker-end="url(#asp)"/>
+
+<!-- ── SMS Suppress → 90-Day Check (right) ── -->
+<path d="M738,2288 L814,2288" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#ad)"/>
+
+<!-- ── 90-Day → Continue Email (right) ── -->
+<path d="M1094,2291 L1174,2291" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#ao)"/>
+
+<!-- ── 90-Day → Route to Tiny (down) ── -->
+<path d="M954,2326 L954,2362" stroke="#fb923c" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+
+<!-- ── Route to Tiny → Tiny Pool (long arc, left side) ── -->
+<path d="M814,2395 C700,2395 36,2200 36,1400 C36,1000 36,999 68,999"
+  stroke="#fb923c" stroke-width="1.5" fill="none" stroke-dasharray="7,4" marker-end="url(#at)"/>
+
+</svg>
+
+<!-- ══════════════════════════════════════
+     EDGE LABELS
+════════════════════════════════════════ -->
+<div class="el" style="left:804px;top:108px;color:#64748b">enters Iterable</div>
+<div class="el" style="left:326px;top:272px;color:var(--iter)">Campaign 1</div>
+<div class="el" style="left:804px;top:262px;color:var(--iter)">Campaign 2</div>
+<div class="el" style="left:1240px;top:272px;color:var(--iter)">Campaign 3</div>
+<div class="el" style="left:804px;top:662px;color:var(--iter)">daily eval</div>
+<div class="el" style="left:448px;top:730px;color:var(--tiny)">≥90d no open · OR · ≥120d no click</div>
+<div class="el" style="left:978px;top:730px;color:var(--bee)">3× opens/clicks in 20–30d</div>
+<div class="el" style="left:232px;top:930px;color:var(--tiny)">exits Iterable</div>
+<div class="el" style="left:390px;top:1333px;color:var(--ok)">YES — re-engaged</div>
+<div class="el" style="left:232px;top:1392px;color:var(--sp)">NO — suppressed</div>
+<div class="el" style="left:1496px;top:1060px;color:var(--ok);font-size:7.5px">→ back to Iterable</div>
+<div class="el" style="left:368px;top:1780px;color:var(--ok)">Delivered ✓</div>
+<div class="el" style="left:222px;top:1830px;color:var(--sp)">Failure</div>
+<div class="el" style="left:368px;top:1950px;color:var(--iter)">triggers journey</div>
+<div class="el" style="left:742px;top:2180px;color:var(--ok)">YES</div>
+<div class="el" style="left:595px;top:2234px;color:var(--sp)">NO</div>
+<div class="el" style="left:1096px;top:2277px;color:var(--ok)">Still engaging</div>
+<div class="el" style="left:958px;top:2334px;color:var(--tiny)">No open in 90d</div>
+<div class="el" style="left:40px;top:2150px;color:var(--tiny);font-size:7.5px">→ Tiny Email Pool</div>
+
+</div><!-- end canvas -->
+</div><!-- end co -->
+</div><!-- end wrap -->
+
+<script>
+let sc = 0.65;
+const co = document.getElementById('co');
+const zv = document.getElementById('zv');
+
+function apply(){
+  co.style.transform = `scale(${sc})`;
+  co.style.transformOrigin = 'top left';
+  zv.textContent = Math.round(sc*100)+'%';
+}
+
+function adj(d){
+  sc = Math.min(1.6, Math.max(0.25, sc+d));
+  apply();
+}
+
+function fit(){
+  const w = document.getElementById('wrap').clientWidth - 40;
+  sc = Math.min(0.65, w/1600);
+  apply();
+}
+
+apply();
+
+// Pan via drag
+const wrap = document.getElementById('wrap');
+let dragging=false, ox=0, oy=0, sl=0, st=0;
+wrap.addEventListener('mousedown', e=>{
+  if(e.button!==0) return;
+  dragging=true; ox=e.clientX; oy=e.clientY;
+  sl=wrap.scrollLeft; st=wrap.scrollTop;
+});
+window.addEventListener('mousemove', e=>{
+  if(!dragging) return;
+  wrap.scrollLeft = sl-(e.clientX-ox);
+  wrap.scrollTop  = st-(e.clientY-oy);
+});
+window.addEventListener('mouseup', ()=>{ dragging=false; });
+</script>
+</body>
+</html>
